@@ -11,8 +11,9 @@ the guardrail on top of it.
 Keys are property scoped, from the Hostkit app Properties API key tab. Never commit a key. Adding a
 property issues a new key, so store each one and use the one that matches the property. The
 credential's canonical source is `HOSTKIT_API_KEY` in the call's environment, which is what the
-Hermes harness injects; `HOSTKIT_API_KEY_FILE` and the `HOSTKIT_ALLOW_STORED_KEY=1` reading of
-`~/.config/hostkit/api_key` are standalone routes for use outside Hermes, never silent fallbacks.
+Hermes harness injects. One credential source per context: the environment on Hermes, and
+`HOSTKIT_API_KEY_FILE` for a bare CI run outside it — never a silent fallback, so no second store
+can hold a stale key beside the canonical one.
 
 A refused call from Hostkit carries its `error` body with HTTP 200, so the stderr log line can read
 `200` while the CLI exits 4. The exit code is the verdict.

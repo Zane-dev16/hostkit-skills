@@ -51,13 +51,11 @@ That is the route inside Hermes: no file, and nothing read implicitly. On Hermes
 the profile `.env` and arrives via the skill declaration — don't export it, and don't use the file
 paths.
 
-Two file routes exist for running the CLI standalone, **outside Hermes**. Both must be asked for by
-name — neither is a fallback, and with neither named the CLI exits 2 rather than going looking for
-a stored key:
+One file route exists for running the CLI standalone, **outside Hermes**. It must be asked for by
+name — it is not a fallback, and with it unnamed the CLI exits 2 rather than going looking for a
+stored key:
 
 - `HOSTKIT_API_KEY_FILE=<path>` — **standalone / outside Hermes only**.
-- `~/.config/hostkit/api_key` with mode 600, read only when the call also sets
-  `HOSTKIT_ALLOW_STORED_KEY=1` — **standalone / outside Hermes only**.
 
 Setting the variable by hand (`export HOSTKIT_API_KEY="<your key>"`) is that same standalone
 substitution for a harness, not a second way to run inside Hermes.

@@ -69,13 +69,11 @@ quoted exactly. Hostkit returns an error body with **HTTP 200**, so a refused ca
 One canonical credential source: `HOSTKIT_API_KEY` in the environment of the call. A harness sets
 it from its own secret store, so the call names no file and nothing is read implicitly.
 
-Two file routes exist for running the CLI standalone, outside a harness. Both must be asked for
-by name — neither is a fallback, and with neither named the CLI exits 2 instead of going looking
-for a stored key:
+One file route exists for running the CLI standalone, outside a harness. It must be asked for by
+name — it is not a fallback, and with it unnamed the CLI exits 2 instead of going looking for a
+stored key:
 
 - `HOSTKIT_API_KEY_FILE=<path>` — standalone / outside Hermes only.
-- `~/.config/hostkit/api_key` with mode 600, read only when the call also sets
-  `HOSTKIT_ALLOW_STORED_KEY=1` — standalone / outside Hermes only.
 
 The key and its ceiling:
 

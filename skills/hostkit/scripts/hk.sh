@@ -45,8 +45,7 @@ usage: hk.sh <endpoint> [param=value | YYYY-MM-DD]... [--fields=a,b] [--json]
   --json         print the whole response instead of the default field projection
 
 credential  HOSTKIT_API_KEY (canonical; a harness sets it for the call).
-            Standalone use outside a harness only: HOSTKIT_API_KEY_FILE=<path>,
-            or HOSTKIT_ALLOW_STORED_KEY=1 to read ~/.config/hostkit/api_key.
+            Standalone use outside a harness only: HOSTKIT_API_KEY_FILE=<path>.
 writes      HOSTKIT_ALLOW_WRITES=1 or HOSTKIT_ALLOW_WRITES=<endpoint>, on the call itself
 exit        0 ok · 2 usage or missing credential · 3 write refused · 4 API error
 TXT
@@ -353,24 +352,17 @@ main() {
 
   # ── credential ──
   # One canonical source: the environment. A harness (Hermes) puts HOSTKIT_API_KEY there from its
-  # own secret store, so the call never names a file and nothing is read implicitly. The two file
-  # routes are standalone conveniences for use OUTSIDE a harness, and neither is a fallback: a file
-  # is read only when the call asks for it, by name, and the ~/.config store only when the caller
-  # opts in. Nothing is discovered silently.
+  # own secret store, so the call never names a file and nothing is read implicitly. The one file
+  # route is a standalone convenience for use OUTSIDE a harness, and it is not a fallback: a file
+  # is read only when the call asks for it, by name. Nothing is discovered silently.
   key=${HOSTKIT_API_KEY:-}
   if [[ -z $key && -n ${HOSTKIT_API_KEY_FILE:-} ]]; then
     [[ -r $HOSTKIT_API_KEY_FILE ]] || die "$EX_USAGE" "HOSTKIT_API_KEY_FILE is set but not readable"
     key=$(<"$HOSTKIT_API_KEY_FILE")
   fi
-  if [[ -z $key && ${HOSTKIT_ALLOW_STORED_KEY:-} == 1 ]]; then
-    [[ -r ~/.config/hostkit/api_key ]] || die "$EX_USAGE" \
-      "HOSTKIT_ALLOW_STORED_KEY=1 but ~/.config/hostkit/api_key is not readable (create it with mode 600, or pass HOSTKIT_API_KEY)"
-    key=$(<~/.config/hostkit/api_key)
-    printf 'hk: credential from ~/.config/hostkit/api_key (standalone store, opted in)\n' >&2
-  fi
   key=${key//[[:space:]]/}
   [[ -n $key ]] || die "$EX_USAGE" \
-    "no credential: set HOSTKIT_API_KEY for this call. HOSTKIT_API_KEY_FILE and the ~/.config/hostkit/api_key store (HOSTKIT_ALLOW_STORED_KEY=1) are standalone routes for use outside Hermes"
+    "no credential: set HOSTKIT_API_KEY for this call, or name HOSTKIT_API_KEY_FILE (standalone use outside Hermes)"
   case $key in
     *\"*|*\\*) die "$EX_USAGE" "the credential contains characters Hostkit keys never carry" ;;
   esac

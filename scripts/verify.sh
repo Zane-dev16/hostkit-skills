@@ -87,19 +87,18 @@ expect_exit 3 "the read-only build refuses an unlocked write" \
 expect_exit 2 "a read passes the write gate (fails later on the credential)" \
   env -i HOME=/nonexistent PATH="$child_path" /bin/bash "$HK" getReservations 2026-11-01 2026-11-30
 
-# 7. The ~/.config store is opt-in, never a fallback: the Hermes environment variable is canonical.
-#    A decoy store is present in both runs — it can never be read by accident, only on request.
+# 7. No second store. A ~/.config/hostkit/api_key sitting in HOME is never read, with or without
+#    HOSTKIT_ALLOW_STORED_KEY: the environment on Hermes and HOSTKIT_API_KEY_FILE for a bare CI run
+#    are the only sources. The decoy carries a character Hostkit keys never carry, so any code path
+#    that read it would answer differently.
 store_home=$scratch/store-home
 mkdir -p "$store_home/.config/hostkit"
 printf 'decoy-key-store"\n' >"$store_home/.config/hostkit/api_key"
 chmod 600 "$store_home/.config/hostkit/api_key"
-expect_diag 2 "no credential" "an unopted ~/.config/hostkit/api_key is never read" \
+expect_diag 2 "no credential" "a ~/.config/hostkit/api_key in HOME is never read" \
   env -i HOME="$store_home" PATH="$child_path" /bin/bash "$HK" getLicense
-expect_diag 2 "characters Hostkit keys never carry" \
-  "HOSTKIT_ALLOW_STORED_KEY=1 does read ~/.config/hostkit/api_key (the decoy's quote is rejected)" \
+expect_diag 2 "no credential" "HOSTKIT_ALLOW_STORED_KEY is not a credential route" \
   env -i HOME="$store_home" PATH="$child_path" HOSTKIT_ALLOW_STORED_KEY=1 /bin/bash "$HK" getLicense
-expect_exit 2 "HOSTKIT_ALLOW_STORED_KEY with no store exits 2" \
-  env -i HOME="$probe_home" PATH="$child_path" HOSTKIT_ALLOW_STORED_KEY=1 /bin/bash "$HK" getLicense
 
 # 8. Projection behaviour, offline: no row is invisible, no timestamp needs re-converting, and a
 #    refusal that arrives with HTTP 200 is still an exit 4.
@@ -138,7 +137,7 @@ fi
 # 9. Live checks, only with a credential. The child is handed an explicit mode-600 file: the key
 #    stays out of argv and out of the inherited environment, so it does not matter whether the
 #    caller's credential came from the Hermes environment or from a standalone file. Verification
-#    follows the same order the CLI does: environment, then an explicit file, then the opt-in store.
+#    follows the same order the CLI does: environment, then an explicit file.
 export HOSTKIT_API_KEY="${HOSTKIT_API_KEY:-}"
 live_key_file=''
 if [[ -n ${HOSTKIT_API_KEY:-} ]]; then
@@ -147,8 +146,6 @@ if [[ -n ${HOSTKIT_API_KEY:-} ]]; then
   chmod 600 "$live_key_file"
 elif [[ -n ${HOSTKIT_API_KEY_FILE:-} && -r ${HOSTKIT_API_KEY_FILE:-} ]]; then
   live_key_file=$HOSTKIT_API_KEY_FILE
-elif [[ ${HOSTKIT_ALLOW_STORED_KEY:-} == 1 && -r ~/.config/hostkit/api_key ]]; then
-  live_key_file=~/.config/hostkit/api_key
 fi
 
 live() { # <endpoint> [args...] — env -i, plus one explicit key file
@@ -182,7 +179,7 @@ if [[ -n $live_key_file || ${1:-} == --live ]]; then
     printf 'decoy-key-store"\n' >"$decoy_home/.config/hostkit/api_key"
     chmod 600 "$decoy_home/.config/hostkit/api_key"
     out=$(
-      HOME="$decoy_home" PATH="$child_path" HOSTKIT_API_KEY_FILE='' HOSTKIT_ALLOW_STORED_KEY='' \
+      HOME="$decoy_home" PATH="$child_path" HOSTKIT_API_KEY_FILE='' \
         /bin/bash "$HK" getLicense 2>/dev/null
     )
     got=$?
