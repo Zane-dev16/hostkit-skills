@@ -47,7 +47,9 @@ copy-pasted prose: the read-only build ships the same `scripts/hk.sh` with
 
 `HOSTKIT_API_KEY` in the environment of the call is the canonical source. The skill declares it in
 its frontmatter, so the agent harness prompts for it with masked input and injects it per call.
-That is the route inside Hermes: no file, and nothing read implicitly.
+That is the route inside Hermes: no file, and nothing read implicitly. On Hermes the key lives in
+the profile `.env` and arrives via the skill declaration — don't export it, and don't use the file
+paths.
 
 Two file routes exist for running the CLI standalone, **outside Hermes**. Both must be asked for by
 name — neither is a fallback, and with neither named the CLI exits 2 rather than going looking for
