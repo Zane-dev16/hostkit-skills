@@ -101,7 +101,7 @@ gate_modes() {
 
 gate_guard() {
   # Optional: run the installer's own scanner when a Hermes install is present.
-  local hermes=${HERMES_INSTALL_DIR:-$HOME/.hermes/hermes-agent}
+  local hermes=${HERMES_INSTALL_DIR:-${HOME:-/nonexistent}/.hermes/hermes-agent}
   [[ -f $hermes/tools/skills_guard.py ]] || { echo "guard scan: skipped (no Hermes install at $hermes)"; return 0; }
   ( cd "$hermes" && python3 - "$@" <<'PY'
 import sys

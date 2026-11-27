@@ -45,16 +45,23 @@ copy-pasted prose: the read-only build ships the same `scripts/hk.sh` with
 
 ## The credential
 
-The skill declares `HOSTKIT_API_KEY` in its frontmatter, so the agent harness prompts for it with
-masked input and stores it outside the conversation. By hand:
+`HOSTKIT_API_KEY` in the environment of the call is the canonical source. The skill declares it in
+its frontmatter, so the agent harness prompts for it with masked input and injects it per call.
+That is the route inside Hermes: no file, and nothing read implicitly.
 
-```bash
-export HOSTKIT_API_KEY="<your key>"
-```
+Two file routes exist for running the CLI standalone, **outside Hermes**. Both must be asked for by
+name — neither is a fallback, and with neither named the CLI exits 2 rather than going looking for
+a stored key:
+
+- `HOSTKIT_API_KEY_FILE=<path>` — **standalone / outside Hermes only**.
+- `~/.config/hostkit/api_key` with mode 600, read only when the call also sets
+  `HOSTKIT_ALLOW_STORED_KEY=1` — **standalone / outside Hermes only**.
+
+Setting the variable by hand (`export HOSTKIT_API_KEY="<your key>"`) is that same standalone
+substitution for a harness, not a second way to run inside Hermes.
 
 The key is property-scoped (Hostkit app → Properties → API key tab). Adding a property issues a
-new key. A headless runner can point `HOSTKIT_API_KEY_FILE` at a file, or leave the key in
-`~/.config/hostkit/api_key` with mode 600.
+new key.
 
 ## Use
 
@@ -65,6 +72,11 @@ bash scripts/hk.sh getReservation rcode=<rcode>
 bash scripts/hk.sh getInvoices 2026-01-01 2026-12-31
 ```
 
+Rows print as one compact JSON object per line. An empty window says so on stderr
+(`hk: <endpoint>: empty list, 0 rows`) instead of printing nothing, and every epoch timestamp is
+printed both as it arrives and as a `<field>_iso` companion in the property timezone, so no
+consumer re-converts a date.
+
 Every operation is an HTTP GET, so the CLI gates on the endpoint name: reads are `get*` and
 `validate*`; anything else needs a per-invocation unlock on the command line itself, and there is
 no default.
@@ -74,7 +86,8 @@ HOSTKIT_ALLOW_WRITES=1 bash scripts/hk.sh addGuest rcode=<rcode> ...
 ```
 
 Writes can be bound to one operation with `HOSTKIT_ALLOW_WRITES=addGuest`. Exit codes: `0` ok,
-`2` usage or missing credential, `3` write refused, `4` API error.
+`2` usage or missing credential, `3` write refused, `4` API error. Hostkit returns an error body
+with HTTP 200, so a refused call logs the status 200 and exits 4: the exit code is the verdict.
 
 ## Safety rules this repo enforces in code
 
