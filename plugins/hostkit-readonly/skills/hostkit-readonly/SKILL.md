@@ -138,6 +138,13 @@ both bounds and needs both (verified: `checkout` returned 6 rows against a defau
 day with no creations). Windows are capped by the API at one year back; the CLI rejects a start
 older than that before making the call.
 
+The list answers the active set, so the archived stays inside a window need a second call: as
+with the single lookup, `get_archived=true` searches archived reservations INSTEAD of active
+ones rather than alongside them (verified: archived Oct returned 0 where the active list
+returned 5). Occupancy, nights and revenue are therefore two-call questions — a total taken from
+`getReservations` alone is short by every stay that has already finished, and only the archived
+call adds them back [TBC: unprobed end to end, no window has been totalled both ways].
+
 `getReservation` is the single lookup. `get_archived=true` searches archived reservations
 INSTEAD of active ones, so it is a second call, not a filter (verified: archived window returned
 0 where the active one returned 5; an archived miss on a single lookup answers the exact
