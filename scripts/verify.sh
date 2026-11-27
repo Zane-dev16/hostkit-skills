@@ -59,8 +59,9 @@ fi
 # 2. Generated modes are current and the installer's scanner calls them safe.
 if ./scripts/build.sh --check >/dev/null 2>&1; then ok "build --check is clean"; else no "build --check reports drift or a gate failure"; fi
 
-# 3. Usage and credential failures exit 2 without touching the network.
-node_key=${HOME:-}/does-not-exist/hostkit-none
+# 3. Usage and credential failures exit 2 without touching the network. The "not readable"
+#    fixture lives in this run's scratch dir, so the check never depends on the caller's HOME.
+node_key=$scratch/does-not-exist/hostkit-none
 expect_exit 2 "no credential exits 2" env -i HOME=/nonexistent PATH="$child_path" /bin/bash "$HK" getLicense
 expect_exit 2 "unknown endpoint exits 2" \
   env -i HOME="$probe_home" PATH="$child_path" HOSTKIT_API_KEY_FILE="$node_key" /bin/bash "$HK" frobnicate
