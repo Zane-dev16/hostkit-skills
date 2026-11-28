@@ -60,7 +60,10 @@ Output is one compact JSON object per line: one line per row, one line for a sin
 An empty window is never silence: the CLI prints `hk: <endpoint>: empty list, 0 rows (…)` on
 stderr and nothing on stdout, so "no records" cannot be mistaken for a projection that printed
 nothing. Every epoch-seconds field is printed as it arrives and again as `<field>_iso` (ISO 8601
-in the property timezone, Europe/Lisbon), so no timestamp needs converting. The single stderr line
+in the property timezone, Europe/Lisbon), so no timestamp needs converting. `<field>_iso` needs a
+timezone database (tzdata) on the host: with none installed, a request for a localised field exits
+2 with an error naming the missing tzdata instead of printing a `+00:00` value that reads as
+correct — install tzdata, or ask for the epoch field, which is unaffected. The single stderr line
 carries the endpoint, the HTTP status and — when you passed one — the reservation code. The CLI
 never prints the URL, the key or the payload.
 
@@ -225,7 +228,8 @@ normal, not an error.
   probe showed `arrival`, `departure` and `reservation_date` arriving as epoch strings in list
   rows as well. The projection prints each epoch field untouched and a `<field>_iso` companion
   beside it in the property timezone, so showing a date needs no conversion; `arrival` and
-  `departure` are local wall-clock days, which is why the companion is local and not UTC.
+  `departure` are local wall-clock days, which is why the companion is local and not UTC. The
+  companion is never a UTC stand-in: a host without tzdata fails the request (exit 2) instead.
 - Dates split by domain: reservations, guests and SIBA take `YYYY-MM-DD` (check-in/out
   optionally `YYYY-MM-DD HH:MM`); invoices, receipts, credit notes and expenses take Unix
   `date_start`/`date_end`; SAF-T takes `year`+`month`. Mixing formats is a 400 [TBC].

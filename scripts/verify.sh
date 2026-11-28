@@ -133,11 +133,13 @@ expect_diag 2 "no credential" "HOSTKIT_ALLOW_STORED_KEY is not a credential rout
 #    refusal that arrives with HTTP 200 is still an exit 4.
 py=$(command -v python3 2>/dev/null || true)
 if [[ -z $py ]]; then
-  skip "-- projection checks (no python3 on PATH)"
-  skip "-- projection checks (no python3 on PATH)"
-  skip "-- projection checks (no python3 on PATH)"
-  skip "-- projection checks (no python3 on PATH)"
-  skip "-- projection checks (no python3 on PATH)"
+  skip "-- projection checks: empty window (no python3 on PATH)"
+  skip "-- projection checks: ISO companion (no python3 on PATH)"
+  skip "-- projection checks: --fields is exact (no python3 on PATH)"
+  skip "-- projection checks: named companion (no python3 on PATH)"
+  skip "-- projection checks: 200 error body (no python3 on PATH)"
+  skip "-- projection checks: localised field without tzdata (no python3 on PATH)"
+  skip "-- projection checks: epoch-only request without tzdata (no python3 on PATH)"
 else
   body=$scratch/body.json err=$scratch/proj.err
   printf '[]\n' >"$body"
@@ -181,6 +183,30 @@ else
     ok "an error body that arrived with HTTP 200 exits 4 and prints no payload"
   else
     no "a 200 error body did not exit 4 (exit $got)"
+  fi
+
+  # 8b. The property timezone is Lisbon or it is an error. A stub importable as `zoneinfo` fails
+  #     the way a minimal container without tzdata does, so nothing has to be uninstalled: a
+  #     localised field must fail loudly, and an epoch-only request must not pay for the zone.
+  no_tz=$scratch/no-tzdata
+  mkdir -p "$no_tz"
+  printf 'raise ImportError("simulated: this host has no timezone database")\n' >"$no_tz/zoneinfo.py"
+  printf '[{"rcode":"X","arrival":"1793491200","departure":"1793577600"}]\n' >"$body"
+  out=$(env PYTHONPATH="$no_tz" "$py" "$PROJECTOR" --endpoint getReservations --status 200 \
+    --body "$body" 2>"$err")
+  got=$?
+  if [[ $got == 2 && -z $out ]] && grep -q 'tzdata' "$err" && grep -q 'epoch field' "$err"; then
+    ok "a localised field without tzdata fails loudly instead of printing a +00:00 value"
+  else
+    no "a host without tzdata answered a localised field with '$out' (exit $got)"
+  fi
+  out=$(env PYTHONPATH="$no_tz" "$py" "$PROJECTOR" --endpoint getReservations --status 200 \
+    --body "$body" --fields rcode,arrival 2>"$err")
+  got=$?
+  if [[ $got == 0 && $out == *'"arrival":"1793491200"'* && $out != *_iso* && ! -s $err ]]; then
+    ok "an epoch-only request still works on a host without tzdata"
+  else
+    no "an epoch-only request failed on a host without tzdata (exit $got): $(cat "$err")"
   fi
 fi
 

@@ -14,6 +14,9 @@ Three rules live here so the documentation does not have to remember them:
   Hostkit sends those bodies with HTTP 200, so the status line says 200 and the exit code says 4;
 * every epoch-seconds field of the default projection is printed untouched and again as
   `<field>_iso`, so a consumer never converts a timestamp itself nor guesses a timezone;
+* that companion is Lisbon-local or it is an error: a host with no timezone database must not
+  print a +00:00 value that reads as correct, so a request for a localised field fails with one
+  explicit error while an epoch-only request keeps working;
 * `--fields` is exact: the row is the names the caller gave, in that order, and a `<field>_iso`
   companion is printed only when the caller names it too;
 * a zero-row list says so on stderr, because empty stdout alone cannot be told apart from a
@@ -104,14 +107,26 @@ def options(argv):
     return parsed
 
 
+class MissingTzdata(Exception):
+    """The property timezone cannot be resolved: this host has no timezone database."""
+
+
+# One error, one sentence: what is missing, why silence is not an option, and the two ways out.
+MISSING_TZDATA = (
+    "Europe/Lisbon needs a timezone database (tzdata) and this host has none, so a localised "
+    "field would read as UTC (+00:00) and a July timestamp would be an hour wrong. Install "
+    "tzdata, or ask for the epoch field itself (the value the API sent, with no conversion)."
+)
+
+
 def _zone():
-    """The property timezone, or UTC where no timezone database is installed."""
+    """The property timezone, or an explicit failure where no timezone database is installed."""
     try:
         from zoneinfo import ZoneInfo
 
         return ZoneInfo(PROPERTY_TZ)
-    except Exception:  # noqa: BLE001 - a missing tzdata must not cost the projection
-        return datetime.timezone.utc
+    except Exception as error:  # noqa: BLE001 - every resolution failure is the same absent database
+        raise MissingTzdata(MISSING_TZDATA) from error
 
 
 def _epoch_seconds(value):
@@ -148,6 +163,30 @@ def with_iso(row):
             if stamp is not None:
                 out[f"{key}_iso"] = stamp
     return out
+
+
+def kept_names(row, requested):
+    """The names the default projection keeps from one row."""
+    if requested is None:
+        return set(row) - DENY
+    return (set(requested) & set(row)) - DENY
+
+
+def needs_local_time(rows, explicit, order, requested):
+    """Whether anything in this request asks for a Lisbon-localised field.
+
+    A missing timezone database has to cost the caller who asked for local time and nobody else:
+    an epoch-only request (`--fields in_date`) never reads the zone, so it never fails for it.
+    """
+    if explicit:
+        localised = len("_iso")
+        return any(name[: -localised] in EPOCH_FIELDS for name in order if name.endswith("_iso"))
+    return any(
+        key in EPOCH_FIELDS
+        for row in rows
+        if isinstance(row, dict)
+        for key in kept_names(row, requested)
+    )
 
 
 def selected(row, names):
@@ -233,15 +272,24 @@ def main(argv):
             file=sys.stderr,
         )
     rows = payload if isinstance(payload, list) else [payload]
+    if needs_local_time(rows, explicit, order, requested):
+        # Resolve the zone before the first row reaches stdout: a projection that dies mid-list
+        # leaves rows already printed, and a partial answer reads like a complete one.
+        _zone()
     for row in rows:
         if isinstance(row, dict):
             if explicit:
                 row = selected(row, order)
             else:
-                keep = requested - DENY if requested is not None else set(row) - DENY
+                keep = kept_names(row, requested)
                 row = with_iso({key: value for key, value in row.items() if key in keep})
         sys.stdout.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    try:
+        main(sys.argv[1:])
+    except MissingTzdata as error:
+        # Exit 2, not 4: the API answered fine, this host cannot render what was asked for.
+        print(f"hk_project: {error}", file=sys.stderr)
+        raise SystemExit(2) from None

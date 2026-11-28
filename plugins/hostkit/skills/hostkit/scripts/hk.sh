@@ -12,7 +12,7 @@
 #
 # usage: hk.sh <endpoint> [param=value | YYYY-MM-DD]... [--fields=a,b] [--json]
 #        hk.sh --version
-# exit:  0 ok · 2 usage or missing credential · 3 write refused · 4 API error
+# exit:  0 ok · 2 usage, missing credential or no timezone database · 3 write refused · 4 API error
 
 set -uo pipefail
 
@@ -53,7 +53,7 @@ usage: hk.sh <endpoint> [param=value | YYYY-MM-DD]... [--fields=a,b] [--json]
 credential  HOSTKIT_API_KEY (canonical; a harness sets it for the call).
             Standalone use outside a harness only: HOSTKIT_API_KEY_FILE=<path>.
 writes      HOSTKIT_ALLOW_WRITES=1 or HOSTKIT_ALLOW_WRITES=<endpoint>, on the call itself
-exit        0 ok · 2 usage or missing credential · 3 write refused · 4 API error
+exit        0 ok · 2 usage, missing credential or no timezone database · 3 write refused · 4 API error
 TXT
 }
 
@@ -433,6 +433,7 @@ main() {
   local rc=$?
   case $rc in
     0) exit 0 ;;
+    2) exit "$EX_USAGE" ;;  # the projector's own line (e.g. missing tzdata) is the whole story
     4) exit "$EX_API" ;;
     *) die "$EX_API" "$endpoint: could not read the response" ;;
   esac
