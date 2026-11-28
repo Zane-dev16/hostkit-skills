@@ -107,6 +107,8 @@ if [[ -z $py ]]; then
   skip "-- projection checks (no python3 on PATH)"
   skip "-- projection checks (no python3 on PATH)"
   skip "-- projection checks (no python3 on PATH)"
+  skip "-- projection checks (no python3 on PATH)"
+  skip "-- projection checks (no python3 on PATH)"
 else
   body=$scratch/body.json err=$scratch/proj.err
   printf '[]\n' >"$body"
@@ -123,6 +125,25 @@ else
     ok "an epoch field keeps its value and gains an ISO companion"
   else
     no "the projection did not emit an ISO companion beside an epoch field"
+  fi
+  printf '[{"rcode":"X","in_date":"1793491200","out_date":"1793577600","name":"Y"}]\n' >"$body"
+  keys() { # <json row> -> its keys in output order
+    printf '%s' "$1" | "$py" -c 'import json,sys; print(",".join(json.load(sys.stdin)))'
+  }
+  out=$("$py" "$PROJECTOR" --endpoint getReservations --status 200 --body "$body" --fields rcode,in_date,out_date 2>/dev/null)
+  got=$(keys "$out")
+  if [[ $got == rcode,in_date,out_date ]]; then
+    ok "--fields returns exactly the names it was given (no ISO companion slipped in)"
+  else
+    no "--fields grew the row: asked for rcode,in_date,out_date, got '$got'"
+  fi
+  out=$("$py" "$PROJECTOR" --endpoint getReservations --status 200 --body "$body" \
+    --fields rcode,in_date,in_date_iso,out_date,out_date_iso 2>/dev/null)
+  got=$(keys "$out")
+  if [[ $got == rcode,in_date,in_date_iso,out_date,out_date_iso && $out == *'"in_date_iso":"'* ]]; then
+    ok "--fields keeps a companion the caller names, computed from the field beside it"
+  else
+    no "a named ISO companion was dropped or invented (got '$got')"
   fi
   printf '{"error":"invalid format for APIKEY provided"}\n' >"$body"
   out=$("$py" "$PROJECTOR" --endpoint getLicense --status 200 --body "$body" 2>"$err")

@@ -12,8 +12,10 @@ Three rules live here so the documentation does not have to remember them:
   way, and a JSON parser reading raw bytes fails on them;
 * an `error` object is the API's own refusal, so it exits 4 with that sentence on stderr;
   Hostkit sends those bodies with HTTP 200, so the status line says 200 and the exit code says 4;
-* every epoch-seconds field is printed untouched and again as `<field>_iso`, so a consumer never
-  converts a timestamp itself nor guesses a timezone;
+* every epoch-seconds field of the default projection is printed untouched and again as
+  `<field>_iso`, so a consumer never converts a timestamp itself nor guesses a timezone;
+* `--fields` is exact: the row is the names the caller gave, in that order, and a `<field>_iso`
+  companion is printed only when the caller names it too;
 * a zero-row list says so on stderr, because empty stdout alone cannot be told apart from a
   projection that printed nothing.
 
@@ -128,16 +130,44 @@ def _epoch_seconds(value):
     return seconds if EPOCH_MIN <= seconds <= EPOCH_MAX else None
 
 
+def _iso(value):
+    """The ISO 8601 companion for an epoch value, or None when the value is not one."""
+    seconds = _epoch_seconds(value)
+    if seconds is None:
+        return None
+    return datetime.datetime.fromtimestamp(seconds, _zone()).isoformat(timespec="seconds")
+
+
 def with_iso(row):
     """The row plus a "<field>_iso" companion for every epoch value in it."""
     out = {}
     for key, value in row.items():
         out[key] = value
         if key in EPOCH_FIELDS:
-            seconds = _epoch_seconds(value)
-            if seconds is not None:
-                stamp = datetime.datetime.fromtimestamp(seconds, _zone())
-                out[f"{key}_iso"] = stamp.isoformat(timespec="seconds")
+            stamp = _iso(value)
+            if stamp is not None:
+                out[f"{key}_iso"] = stamp
+    return out
+
+
+def selected(row, names):
+    """Exactly the names the caller asked for, in the order asked.
+
+    A companion is a convenience of the default projection, not a side effect of naming an epoch
+    field: naming "in_date" and getting "in_date_iso" uninvited means the row never matches the
+    request. So a companion is printed here only when it is named, and it is computed from the
+    field it accompanies.
+    """
+    out = {}
+    for name in names:
+        if name in row:
+            out[name] = row[name]
+            continue
+        base = name[: -len("_iso")] if name.endswith("_iso") else ""
+        if base in EPOCH_FIELDS and base in row:
+            stamp = _iso(row[base])
+            if stamp is not None:
+                out[name] = stamp
     return out
 
 
@@ -193,7 +223,9 @@ def main(argv):
         _write(text)
         return
     explicit = bool(fields)
-    requested = {f for f in fields.split(",") if f} if explicit else ALLOW.get(endpoint)
+    # --fields is a request, not a filter with extras: the names, in order, and nothing beside them.
+    order = list(dict.fromkeys(name for name in fields.split(",") if name)) if explicit else []
+    requested = set(order) if explicit else ALLOW.get(endpoint)
     if not raw and not opts["passthrough"] and isinstance(payload, list) and not payload:
         # Empty stdout is ambiguous on its own: say which one happened.
         print(
@@ -204,12 +236,10 @@ def main(argv):
     for row in rows:
         if isinstance(row, dict):
             if explicit:
-                keep = requested
-            elif requested is not None:
-                keep = requested - DENY
+                row = selected(row, order)
             else:
-                keep = set(row) - DENY
-            row = with_iso({key: value for key, value in row.items() if key in keep})
+                keep = requested - DENY if requested is not None else set(row) - DENY
+                row = with_iso({key: value for key, value in row.items() if key in keep})
         sys.stdout.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 

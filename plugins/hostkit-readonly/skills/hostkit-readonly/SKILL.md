@@ -50,8 +50,9 @@ The `skill_dir` in `skill_view` output is the directory that holds `scripts/`. R
 - `YYYY-MM-DD` — a bare date is window shorthand: the first is the start, the second the end.
   Reservations map it to `from_date`/`to_date`; `getInvoices`, `getReceipts`, `getCreditNotes`
   and `getExpenses` map it to `date_start`/`date_end` and convert it to Unix seconds.
-- `--fields=a,b` — print only these response fields. `--json` — print the whole response instead
-  of the default projection. Neither is needed for normal work.
+- `--fields=a,b` — print exactly these response fields, in this order: the `<field>_iso`
+  companion of a timestamp appears only when you name it too. `--json` — print the whole response
+  instead of the default projection. Neither is needed for normal work.
 
 Output is one compact JSON object per line: one line per row, one line for a single record.
 An empty window is never silence: the CLI prints `hk: <endpoint>: empty list, 0 rows (…)` on
