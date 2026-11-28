@@ -2,7 +2,7 @@
 name: hostkit
 description: "Hostkit API: properties, reservations, invoices, SIBA."
 license: MIT
-version: 0.4.0
+version: 0.4.1
 author: Irell Zane
 platforms: [linux, macos]
 required_environment_variables:

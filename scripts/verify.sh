@@ -67,6 +67,27 @@ else
   no "hk.sh --version printed '$got_version' where VERSION says '$want_version'"
 fi
 
+# 2b. Every manifest points at a directory that ships. The plugin name and the skill directory are
+#     different strings, so a manifest can name a path that no install ever creates: it loads
+#     clean and provides nothing. Resolve each path against the plugin's own build directory.
+manifest_skills() { # <manifest> -> each skills path, one per line, unquoted
+  tr ',' '\n' <"$1" | sed -n 's/^ *"skills": *\["\(.*\)"\]$/\1/p'
+}
+manifest_paths=0
+manifest_missing=''
+for manifest in plugins/hostkit/plugin.json plugins/hostkit-readonly/plugin.json; do
+  while IFS= read -r rel; do
+    [[ -n $rel ]] || continue
+    manifest_paths=$((manifest_paths + 1))
+    [[ -d $(dirname "$manifest")/${rel#./} ]] || manifest_missing="$manifest_missing $manifest=-\>$rel"
+  done < <(manifest_skills "$manifest")
+done
+if [[ $manifest_paths -ge 2 && -z $manifest_missing ]]; then
+  ok "every plugin.json skills path resolves to a shipped directory ($manifest_paths checked)"
+else
+  no "a plugin.json skills path does not resolve to a directory:${manifest_missing:- (fewer than two paths found)}"
+fi
+
 # 3. Usage and credential failures exit 2 without touching the network. The "not readable"
 #    fixture lives in this run's scratch dir, so the check never depends on the caller's HOME.
 node_key=$scratch/does-not-exist/hostkit-none

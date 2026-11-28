@@ -24,7 +24,7 @@ DEFAULT_BASE=https://app.hostkit.pt/api
 MAX_ATTEMPTS=4
 # The skill version, kept identical to ../VERSION by scripts/verify.sh. An installed copy carries
 # only scripts/, so the number has to travel with the script to be pinnable from an install.
-HK_VERSION=0.4.0
+HK_VERSION=0.4.1
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd -P) || exit "$EX_USAGE"
 projector=${script_dir}/hk_project.py

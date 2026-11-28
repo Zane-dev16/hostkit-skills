@@ -33,9 +33,11 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/hostkit-build.XXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 
-manifest() { # <dir> <name> <description>
+manifest() { # <dir> <name> <skill dir> <description>
+  # The plugin name and the directory the skill ships in are different strings: the manifests are
+  # hostkit-skills / hostkit-skills-readonly, the directories are hostkit / hostkit-readonly.
   cat >"$1/plugin.json" <<EOF
-{"author": {"name": "Irell Zane"}, "description": "$3", "homepage": "https://github.com/Zane-dev16/hostkit-skills", "keywords": ["hostkit", "skills", "api"], "license": "MIT", "name": "$2", "repository": "https://github.com/Zane-dev16/hostkit-skills", "skills": ["./skills/$2"], "version": "$VERSION"}
+{"author": {"name": "Irell Zane"}, "description": "$4", "homepage": "https://github.com/Zane-dev16/hostkit-skills", "keywords": ["hostkit", "skills", "api"], "license": "MIT", "name": "$2", "repository": "https://github.com/Zane-dev16/hostkit-skills", "skills": ["./skills/$3"], "version": "$VERSION"}
 EOF
 }
 
@@ -59,8 +61,8 @@ build_into() { # <root>
     "$root/$RO/skills/hostkit-readonly/scripts/"
   printf 'readonly\n' >"$root/$RO/skills/hostkit-readonly/scripts/hk.mode"
 
-  manifest "$root/$FULL" hostkit-skills "Agent skills for the Hostkit API (properties, reservations, guests, invoicing, SIBA). Full access: reads plus reservation, guest, SIBA, and invoicing writes behind a per-call unlock."
-  manifest "$root/$RO" hostkit-skills-readonly "Agent skills for the Hostkit API (properties, reservations, guests, invoicing, SIBA). Read-only: the bundled CLI refuses every write, in code."
+  manifest "$root/$FULL" hostkit-skills hostkit "Agent skills for the Hostkit API (properties, reservations, guests, invoicing, SIBA). Full access: reads plus reservation, guest, SIBA, and invoicing writes behind a per-call unlock."
+  manifest "$root/$RO" hostkit-skills-readonly hostkit-readonly "Agent skills for the Hostkit API (properties, reservations, guests, invoicing, SIBA). Read-only: the bundled CLI refuses every write, in code."
 }
 
 gate_source() {
@@ -99,6 +101,31 @@ gate_modes() {
     "$FULL/plugin.json" "$RO/plugin.json" .claude-plugin/marketplace.json
 }
 
+gate_manifests() { # <root> — a manifest's skills path must name a directory that ships
+  python3 - "$1" "$FULL" "$RO" <<'PY'
+import json, os, sys
+root, bad = sys.argv[1], 0
+for plugin in sys.argv[2:]:
+    manifest = os.path.join(root, plugin, "plugin.json")
+    paths = json.load(open(manifest)).get("skills") or []
+    if not paths:
+        print(f"FAIL: {manifest} declares no skills path", file=sys.stderr)
+        bad = 1
+    for rel in paths:
+        target = os.path.normpath(os.path.join(root, plugin, rel))
+        if os.path.isdir(target):
+            print(f"manifest: {plugin}/plugin.json skills {rel} -> directory ships")
+        else:
+            print(
+                f"FAIL: {plugin}/plugin.json declares skills {rel}, but "
+                f"{os.path.relpath(target, root)} is not a directory in the build",
+                file=sys.stderr,
+            )
+            bad = 1
+raise SystemExit(1 if bad else 0)
+PY
+}
+
 gate_guard() {
   # Optional: run the installer's own scanner when a Hermes install is present.
   local hermes=${HERMES_INSTALL_DIR:-${HOME:-/nonexistent}/.hermes/hermes-agent}
@@ -132,6 +159,7 @@ fi
 gate_source
 gate_docs
 gate_modes
+gate_manifests "$target" || fail "a plugin.json skills path does not resolve to a shipped directory"
 gate_guard "$SRC" "$target/$FULL/skills/hostkit" "$target/$RO/skills/hostkit-readonly"
 
 echo "OK: built full + readonly ($VERSION); gates green"
