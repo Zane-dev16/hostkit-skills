@@ -56,8 +56,16 @@ else
   ok "documentation names no command-line HTTP client"
 fi
 
-# 2. Generated modes are current and the installer's scanner calls them safe.
+# 2. Generated modes are current, the installer's scanner calls them safe, and the CLI reports the
+#    version VERSION declares, so an install can be pinned by running it.
 if ./scripts/build.sh --check >/dev/null 2>&1; then ok "build --check is clean"; else no "build --check reports drift or a gate failure"; fi
+want_version=$(cat VERSION)
+got_version=$(env -i PATH="$child_path" /bin/bash "$HK" --version 2>/dev/null)
+if [[ $got_version == "$want_version" ]]; then
+  ok "hk.sh --version prints the declared version ($got_version) from a bare environment"
+else
+  no "hk.sh --version printed '$got_version' where VERSION says '$want_version'"
+fi
 
 # 3. Usage and credential failures exit 2 without touching the network. The "not readable"
 #    fixture lives in this run's scratch dir, so the check never depends on the caller's HOME.

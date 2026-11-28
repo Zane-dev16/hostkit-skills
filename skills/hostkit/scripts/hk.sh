@@ -11,6 +11,7 @@
 # build refuses writes before any credential lookup or network work.
 #
 # usage: hk.sh <endpoint> [param=value | YYYY-MM-DD]... [--fields=a,b] [--json]
+#        hk.sh --version
 # exit:  0 ok · 2 usage or missing credential · 3 write refused · 4 API error
 
 set -uo pipefail
@@ -21,6 +22,9 @@ EX_API=4
 
 DEFAULT_BASE=https://app.hostkit.pt/api
 MAX_ATTEMPTS=4
+# The skill version, kept identical to ../VERSION by scripts/verify.sh. An installed copy carries
+# only scripts/, so the number has to travel with the script to be pinnable from an install.
+HK_VERSION=0.4.0
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd -P) || exit "$EX_USAGE"
 projector=${script_dir}/hk_project.py
@@ -35,6 +39,7 @@ die() { # die <exit-code> <message...>
 usage() {
   cat <<'TXT'
 usage: hk.sh <endpoint> [param=value | YYYY-MM-DD]... [--fields=a,b] [--json]
+       hk.sh --version
 
   endpoint       Hostkit operation, e.g. getLicense, getReservations, addGuest
   param=value    query parameter; hk.sh URL-encodes the value for you
@@ -43,6 +48,7 @@ usage: hk.sh <endpoint> [param=value | YYYY-MM-DD]... [--fields=a,b] [--json]
                  it to date_start/date_end and convert it to Unix seconds.
   --fields=a,b   print only these response fields
   --json         print the whole response instead of the default field projection
+  -V, --version  print the skill version and exit, with no credential and no network
 
 credential  HOSTKIT_API_KEY (canonical; a harness sets it for the call).
             Standalone use outside a harness only: HOSTKIT_API_KEY_FILE=<path>.
@@ -179,6 +185,7 @@ main() {
     shift
     case $arg in
       -h|--help) usage; exit 0 ;;
+      -V|--version) printf '%s\n' "$HK_VERSION"; exit 0 ;;
       --json) raw=1 ;;
       --fields=*) fields=${arg#--fields=} ;;
       --*) die "$EX_USAGE" "unknown flag: $arg (try --help)" ;;

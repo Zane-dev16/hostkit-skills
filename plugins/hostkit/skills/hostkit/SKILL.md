@@ -2,7 +2,7 @@
 name: hostkit
 description: "Hostkit API: properties, reservations, invoices, SIBA."
 license: MIT
-version: 0.3.0
+version: 0.4.0
 author: Irell Zane
 platforms: [linux, macos]
 required_environment_variables:
@@ -51,6 +51,8 @@ The `skill_dir` in `skill_view` output is the directory that holds `scripts/`. R
 - `--fields=a,b` — print exactly these response fields, in this order: the `<field>_iso`
   companion of a timestamp appears only when you name it too. `--json` — print the whole response
   instead of the default projection. Neither is needed for normal work.
+- `--version` — print the skill version and exit. No credential, no network: this is how you pin
+  and compare an installed copy.
 
 Output is one compact JSON object per line: one line per row, one line for a single record.
 An empty window is never silence: the CLI prints `hk: <endpoint>: empty list, 0 rows (…)` on
